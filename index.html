@@ -144,7 +144,8 @@ details li{margin:4px 0;font-size:15px}
   <ul>
     <li>Claudeアプリの中で開いた画面ではセンサーが使えないため、試聴モードだけ動きます。走行モードは、このファイルをhttpsのアドレスに置き、iPhoneのSafariで直接開いてください。</li>
     <li>音が出ないときは、iPhoneの音量とTesla側の音量（Bluetooth音源）を確認してください。</li>
-    <li>GPSが入らない場所（トンネル・屋内駐車場）では、速度は加速から推定します。</li>
+    <li>速度はGPSで測ります。右上に「GPS ○km/h」と出ていれば正常です。「GPS なし」のときは、iPhoneの設定 →プライバシーとセキュリティ →位置情報サービス →「SafariのWebサイト」を「使用中のみ」にし、「正確な位置情報」をオンにしてください。</li>
+    <li>GPSが入らない場所（トンネル・屋内駐車場）では、速度はアクセルの踏み具合から推定します。</li>
   </ul>
 </details>
 <details>
@@ -242,7 +243,7 @@ function status(){
   if(!running){$('st').textContent='停止中';return}
   if(mode==='sim'){$('st').innerHTML='<b>試聴中</b>';return}
   const ms=performance.now()-motionSeen<1500?'OK':'なし';
-  const gp=T-gpsT<4?'OK':'なし';
+  const gp=T-gpsT<4?Math.round(gpsV*3.6)+'km/h':'なし';
   $('st').innerHTML=`<b>走行中</b><br>センサー ${ms}・GPS ${gp}`;
 }
 
@@ -364,7 +365,7 @@ function onPos(p){
     const dist=R*Math.acos(Math.min(1,Math.sin(la1)*Math.sin(la2)+Math.cos(la1)*Math.cos(la2)*Math.cos(dl)));
     const dt=(p.timestamp-lastFix.ts)/1000;sp=dt>0?dist/dt:0;
   }
-  if(sp!=null&&sp>=0){if(gpsV>=0&&now-gpsT<3)gpsAcc=(sp-gpsV)/Math.max(.5,now-gpsT);gpsV=sp;gpsT=now}
+  if(sp!=null&&sp>=0&&!(p.coords.accuracy>60&&p.coords.speed==null)){if(gpsV>=0&&now-gpsT<3)gpsAcc=(sp-gpsV)/Math.max(.5,now-gpsT);gpsV=sp;gpsT=now}
   lastFix={lat:p.coords.latitude,lon:p.coords.longitude,ts:p.timestamp};
 }
 async function startSensors(permP){
@@ -416,35 +417,39 @@ $('go').addEventListener('click',()=>running?stop():start());
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&running){try{if(navigator.wakeLock)wl=await navigator.wakeLock.request('screen')}catch(e){}}});
 
 /* ---------- 毎フレームの計算 ---------- */
-const R=[1,.72,.55,.44,.36,.3,.255];
-let last=performance.now(),stT=0;
+/* 7速AT：1000rpmあたりの速度(km/h)。レッドゾーンの低いエンジンほどギアを高めにする */
+const KPK=[8.5,12.5,17,22,27.5,33,40];
+let last=performance.now(),stT=0,spdSrc='';
 function tick(){
   const now=performance.now(),dt=Math.min(.1,(now-last)/1000);last=now;T+=dt;
   if(!running||!ac)return;
   const p=cur;
   let tIn=mode==='sim'?(pedal?1:0):sensThr=sensorThrottle(dt);
-  if(mode==='drive'&&pedal&&v*3.6<3)tIn=1;
+  const rev=mode==='drive'&&pedal&&v*3.6<3;               /* 停車中の空ぶかしボタン */
+  if(rev)tIn=1;
   thr+=(tIn-thr)*Math.min(1,dt*(tIn>thr?6:5));
 
-  if(mode==='sim'){
-    const acc=thr*4.4*(1-v/75)-(thr<.05?1.8:0)-.015*v;
-    v=Math.max(0,v+acc*dt);
+  /* 速度：走行モードはGPSを正とし、GPSの更新の合間だけ加速で補う。GPSがないときは仮想の車で推定 */
+  const gpsOk=mode==='drive'&&T-gpsT<3;
+  if(gpsOk){
+    const pred=Math.max(0,gpsV+(fwd?Math.max(-3,Math.min(3,aF*(T-gpsT))):0));
+    v+=(pred-v)*Math.min(1,dt*3);spdSrc='GPS';
   }else{
-    const gpsOk=T-gpsT<3;
-    if(gpsOk)v+=(gpsV-v)*Math.min(1,dt*2)+(fwd?aF*dt*.4:0);
-    else{if(fwd)v+=aF*dt;v*=1-.01*dt}
-    v=Math.max(0,v);
+    const th=rev?0:thr,acc=th*4.4*(1-v/75)-(th<.05?1.8:0)-.015*v;
+    v=Math.max(0,v+acc*dt);spdSrc=mode==='drive'?'推定':'';
   }
+  v=Math.max(0,v);
 
-  const kmh=v*3.6,per=p.red/65,rs=i=>kmh*per/R[i];
+  const kmh=v*3.6,sc=8500/p.red,rpmAt=i=>kmh/(KPK[i]*sc)*1000;
   let tgt;
-  if(kmh<1.5){g=0;tgt=p.idle+thr*(p.red-p.idle)}
-  else{
-    const up=p.idle+(p.red-p.idle)*(.42+.55*thr);
-    if(g<6&&rs(g)>up&&T-lastShift>.45){g++;lastShift=T;cutUntil=T+.06+.05*(1-thr)}
-    else if(g>0&&rs(g)<Math.max(p.idle*1.5,p.red*(.2+.3*thr))&&T-lastShift>.6){g--;lastShift=T;popU=Math.max(popU,T+.25)}
-    tgt=Math.max(rs(g),p.idle);
-    if(g===0)tgt=Math.max(tgt,p.idle+thr*p.red*.42);
+  if(kmh<3){
+    g=0;tgt=rev?p.idle+thr*(p.red-p.idle):p.idle+(mode==='sim'?thr*2400:Math.min(thr,.6)*1600);
+  }else{
+    const t2=thr*thr,upAt=Math.min(p.red-250,2400+t2*(p.red-2400)),dnAt=1500+t2*p.red*.5;
+    if(g<6&&rpmAt(g)>upAt&&T-lastShift>.5){g++;lastShift=T;cutUntil=T+.06+.05*(1-thr)}
+    else if(g>0&&rpmAt(g)<dnAt&&rpmAt(g-1)<p.red-300&&T-lastShift>.7){g--;lastShift=T;if(thr<.3)popU=Math.max(popU,T+.25)}
+    tgt=Math.max(rpmAt(g),p.idle);
+    if(g===0)tgt=Math.max(tgt,p.idle+thr*1800);   /* 発進時のすべり */
   }
   lim=tgt>p.red;if(lim)tgt=p.red;
   const upR=p.rev*(.25+.75*thr),dnR=T-lastShift<.25?p.rev*2:p.rev*.55,d=tgt-rpm;
