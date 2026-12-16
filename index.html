@@ -157,7 +157,7 @@ details li{margin:4px 0;font-size:15px}
     <li>音は各エンジンの特徴をまねて合成したもので、実車の録音やメーカーの公式音ではありません。</li>
   </ul>
 </details>
-<p class="note">音は、気筒ごとの爆発・排気管の共鳴・燃焼のざらつき・吸気音をこのページの中で計算して作っています。通信はしません。</p>
+<p class="note">音は、気筒ごとの爆発、各気筒の排気管と左右をつなぐ連結管の共鳴、排気の吸い出し、吸気口の共鳴、バルブの機械音、車内の反響を、このページの中で計算して作っています。通信はしません。</p>
 
 </main>
 
@@ -165,11 +165,11 @@ details li{margin:4px 0;font-size:15px}
 {
 const ev=(n)=>({ang:Array.from({length:n},(_,i)=>i*720/n),bank:Array.from({length:n},(_,i)=>i%2)});
 const PD={
- v12:{lowF:110,body:1.2,...ev(12),idle:1000,red:9000,rise:18,dec:38,dur:200,rasp:.10,vari:.08,jit:3,hdr:.0024,hfb:-.55,tail:.0068,tfb:.45,mufF:650,mufG:4,cab:7500,intake:.5,drive:1.6,gain:0.78},
- lfa:{lowF:130,body:1,...ev(10),idle:1100,red:9500,rise:14,dec:30,dur:180,rasp:.06,vari:.05,jit:2,hdr:.0016,hfb:-.6,tail:.0055,tfb:.4,mufF:900,mufG:5,cab:9500,intake:.6,drive:1.4,gain:0.85},
- lambo:{lowF:95,body:1.6,...ev(10),idle:1000,red:8700,rise:20,dec:50,dur:220,rasp:.16,vari:.14,jit:4,hdr:.003,hfb:-.5,tail:.008,tfb:.5,mufF:450,mufG:5,cab:6000,intake:.4,drive:2.2,gain:0.60},
- f6:{lowF:115,body:1.3,...ev(6),idle:900,red:9000,rise:16,dec:42,dur:220,rasp:.14,vari:.1,jit:3,hdr:.0022,hfb:-.6,tail:.0062,tfb:.45,mufF:800,mufG:6,cab:7500,intake:.55,drive:1.8,gain:0.84},
- v8:{lowF:75,body:2,ang:[0,90,180,270,360,450,540,630],bank:[0,1,1,0,1,0,0,1],idle:750,red:6800,rise:24,dec:70,dur:260,rasp:.14,vari:.15,jit:5,hdr:.0035,hfb:-.45,tail:.0095,tfb:.55,mufF:180,mufG:6,cab:4000,intake:.3,drive:2,gain:0.72}
+ v12:{scav:.35,xp:.25,airbox:420,valveF:5200,mech:.05,rvb:.5,lowF:110,body:1.2,...ev(12),idle:1000,red:9000,rise:18,dec:38,dur:200,rasp:.10,vari:.08,jit:3,hdr:.0024,hfb:-.55,tail:.0068,tfb:.45,mufF:650,mufG:4,cab:7500,intake:.5,drive:1.6,gain:0.78},
+ lfa:{scav:.3,xp:.15,airbox:520,valveF:6200,mech:.07,rvb:.45,lowF:130,body:1,...ev(10),idle:1100,red:9500,rise:14,dec:30,dur:180,rasp:.06,vari:.05,jit:2,hdr:.0016,hfb:-.6,tail:.0055,tfb:.4,mufF:900,mufG:5,cab:9500,intake:.6,drive:1.4,gain:0.85},
+ lambo:{scav:.4,xp:.2,airbox:380,valveF:4800,mech:.04,rvb:.5,lowF:95,body:1.6,...ev(10),idle:1000,red:8700,rise:20,dec:50,dur:220,rasp:.16,vari:.14,jit:4,hdr:.003,hfb:-.5,tail:.008,tfb:.5,mufF:450,mufG:5,cab:6000,intake:.4,drive:2.2,gain:0.60},
+ f6:{scav:.35,xp:.1,airbox:450,valveF:5600,mech:.08,rvb:.5,lowF:115,body:1.3,...ev(6),idle:900,red:9000,rise:16,dec:42,dur:220,rasp:.14,vari:.1,jit:3,hdr:.0022,hfb:-.6,tail:.0062,tfb:.45,mufF:800,mufG:6,cab:7500,intake:.55,drive:1.8,gain:0.84},
+ v8:{scav:.45,xp:.05,airbox:300,valveF:4200,mech:.03,rvb:.55,lowF:75,body:2,ang:[0,90,180,270,360,450,540,630],bank:[0,1,1,0,1,0,0,1],idle:750,red:6800,rise:24,dec:70,dur:260,rasp:.14,vari:.15,jit:5,hdr:.0035,hfb:-.45,tail:.0095,tfb:.55,mufF:180,mufG:6,cab:4000,intake:.3,drive:2,gain:0.72}
 };
 const P=[
  {id:'v12',name:'V12 自然吸気',sub:'フェラーリ風｜高く澄んで伸びる',tag:'V12',pops:.25,rev:11000,col:'#e10600'},
@@ -263,7 +263,9 @@ class EngineDSP{
       o.set(f,q,g);return o};
     const comb=(sec,fb,damp)=>{const n=Math.max(2,Math.round(sec*sr)),b=new Float32Array(n);let i=0,z=0;
       return x=>{z+=(b[i]-z)*damp;const o=x+fb*z;b[i]=o;i=(i+1)%n;return o}};
-    this.bq=bq;this.comb=comb;
+    const ap=(sec,g)=>{const n=Math.max(2,Math.round(sec*sr)),b=new Float32Array(n);let i=0;
+      return x=>{const d=b[i],v=x+g*d;b[i]=v;i=(i+1)%n;return d-g*v}};
+    this.bq=bq;this.comb=comb;this.ap=ap;
   }
   setProfile(p){
     const sr=this.sr,bq=this.bq,comb=this.comb;this.p=p;
@@ -274,6 +276,13 @@ class EngineDSP{
     const ch=()=>({m1:bq('pk',p.mufF,1.1,p.mufG),m2:bq('pk',p.mufF*2.6,1.6,p.mufG*.6),dc:bq('hp',28,.7),lo:bq('pk',p.lowF,.7,7),pr:bq('pk',2600,1,3.5),cab:bq('lp',p.cab,.6),cab2:bq('lp',p.cab*1.3,.6),bd:bq('lp',p.lowF*1.6,.8),bd2:bq('hp',30,.7)});
     this.cA=ch();this.cB=ch();
     this.ibp=bq('bp',900,.9);this.ilp=bq('lp',2500,.7);
+    this.run=p.ang.map((_,c)=>comb(p.hdr*(.75+.5*((c*7)%n)/n),p.hfb*.55,.6));
+    this.iax=bq('bp',p.airbox,2.2);this.iax2=bq('bp',p.airbox*2.1,3);this.ilp2=bq('lp',p.airbox*4,.7);
+    this.vbp=bq('bp',p.valveF,.8);this.vhp=bq('hp',2500,.7);
+    const ap=this.ap;
+    this.rvL=[comb(.0297,.62,.45),comb(.0371,.6,.45),comb(.0411,.58,.45),comb(.0437,.56,.45)];
+    this.rvR=[comb(.0311,.62,.45),comb(.0353,.6,.45),comb(.0423,.58,.45),comb(.0449,.56,.45)];
+    this.apL=[ap(.005,.6),ap(.0017,.6)];this.apR=[ap(.0053,.6),ap(.0019,.6)];this.rlp=bq('lp',3500,.7);this.rhp=bq('hp',120,.7);
     this.bl=[];this.bc=comb(p.tail*.9,.62,.5);this.bhp=bq('hp',1400,.7);this.blp=bq('lp',1100,.7);
     this.rpm=this.tr=p.idle;
   }
@@ -286,9 +295,9 @@ class EngineDSP{
       this.phi+=this.rpm*6/sr;if(this.phi>=720)this.phi-=720;
       const nz=this.nlp.p(this.nhp.p(Math.random()*2-1));
       const ld=this.load,lim=this.tr>=p.red-1,rise=p.rise*(1.25-.5*ld);
-      let a=0,b=0,ev=0;
+      let a=0,b=0,ev=0,ib=0,vt=0;
       for(let c=0;c<cn;c++){
-        let loc=this.phi-p.ang[c];if(loc<0)loc+=720;
+        let loc=this.phi-p.ang[c];if(loc<0)loc+=720;const pl0=this.prev[c];
         if(loc<this.prev[c]){
           let am=(.35+.65*ld)*(1+(Math.random()-.5)*p.vari)*this.cut;
           if(lim&&Math.random()<.55)am*=.04;
@@ -297,16 +306,24 @@ class EngineDSP{
           this.amp[c]=am;this.jit[c]=(Math.random()-.5)*p.jit;
         }
         this.prev[c]=loc;
-        const l=loc-this.jit[c];
+        const l=loc-this.jit[c];let pu=0;
         if(l>0&&l<p.dur){
-          const e=l<rise?Math.sin(l/rise*rd):Math.exp(-(l-rise)/p.dec);
+          const t=l-rise,e=l<rise?Math.sin(l/rise*rd):Math.exp(-t/p.dec)-p.scav*(1-Math.exp(-t/(p.dec*.5)))*Math.exp(-t/(p.dec*3));
           const v=e*this.amp[c];
-          const pu=v*(1+p.rasp*(.5+ld)*nz*4+(this.crk[c]?nz*3:0));
-          if(p.bank[c])b+=pu;else a+=pu;ev+=v;
+          pu=v*(1+p.rasp*(.5+ld)*nz*4+(this.crk[c]?nz*3:0));ev+=Math.max(0,v);
         }
+        pu=this.run[c](pu);
+        if(p.bank[c])b+=pu;else a+=pu;
+        const li=loc-200;
+        if(li>0&&li<170)ib-=Math.sin(Math.PI*li/170)*(.25+.75*ld)*(1+.3*nz);
+        if((pl0<540&&loc>=540)||(pl0<180&&loc>=180))vt+=.3+.7*Math.random();
       }
-      const rn=this.rpm/p.red,ir=this.ilp.p(this.ibp.p(nz*ev))*p.intake*(.2+ld)*rn*3,dr=p.drive*(.65+.9*ld);
-      const bank=(c,y,raw)=>{let x=c.dc.p(y);x=c.m2.p(c.m1.p(x));x+=ir;x=c.pr.p(c.lo.p(x));x=c.cab2.p(c.cab.p(x));
+      const rn=this.rpm/p.red,dr=p.drive*(.65+.9*ld);
+      const ib2=this.ilp2.p(this.iax.p(ib)*1.6+this.iax2.p(ib)*.8)+this.ilp.p(this.ibp.p(nz*ev))*.6;
+      const ir=ib2*p.intake*(.3+ld)*(.35+.65*rn)*2.2;
+      const mech=this.vbp.p(this.vhp.p(vt*(1+nz)))*p.mech*(.3+rn)*6;
+      {const xa0=a,xb0=b;a=xa0+p.xp*xb0;b=xb0+p.xp*xa0;}
+      const bank=(c,y,raw)=>{let x=c.dc.p(y);x=c.m2.p(c.m1.p(x));x+=ir+mech;x=c.pr.p(c.lo.p(x));x=c.cab2.p(c.cab.p(x));
         x+=c.bd2.p(c.bd.p(raw))*p.body*(.45+.8*ld);
         return Math.tanh(x*p.gain*dr)/Math.tanh(dr*.8)};
       const xa=bank(this.cA,this.tA(this.hA(a)),a),xb=bank(this.cB,this.tB(this.hB(b)),b);
@@ -321,7 +338,11 @@ class EngineDSP{
       }
       const bs=this.blp.p(cr)*1.5+this.bhp.p(cr)*.9,bm=(bs+this.bc(bs)*.6+bo)*this.vol*1.2,pl=pa>0?pw/pa:.5;
       const du=1-.75*Math.min(1,dk);
-      L[s]=Math.tanh(Math.tanh((xa*.72+xb*.38)*1.15)*m*1.95*du+bm*pl*2);R[s]=Math.tanh(Math.tanh((xb*.72+xa*.38)*1.15)*m*1.95*du+bm*(1-pl)*2);
+      const eL=Math.tanh((xa*.72+xb*.38)*1.15)*m*1.95*du+bm*pl*2,eR=Math.tanh((xb*.72+xa*.38)*1.15)*m*1.95*du+bm*(1-pl)*2;
+      const rin=this.rhp.p(this.rlp.p((eL+eR)*.5))*.25;let wl=0,wr=0;
+      for(let k=0;k<4;k++){wl+=this.rvL[k](rin);wr+=this.rvR[k](rin)}
+      wl=this.apL[1](this.apL[0](wl));wr=this.apR[1](this.apR[0](wr));
+      L[s]=Math.tanh(eL+wl*p.rvb);R[s]=Math.tanh(eR+wr*p.rvb);
     }
   }
 }
