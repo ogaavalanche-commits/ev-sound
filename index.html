@@ -167,11 +167,11 @@ details li{margin:4px 0;font-size:15px}
 {
 const ev=(n)=>({ang:Array.from({length:n},(_,i)=>i*720/n),bank:Array.from({length:n},(_,i)=>i%2)});
 const PD={
- v12:{scav:.35,xp:.25,airbox:420,valveF:5200,mech:.05,rvb:0.30,lowF:110,body:1.2,...ev(12),idle:1000,red:9000,rise:18,dec:38,dur:200,rasp:.10,vari:.08,jit:3,hdr:.0024,hfb:-.55,tail:.0068,tfb:.45,mufF:650,mufG:4,cab:7500,intake:.5,drive:1.6,gain:0.78},
- lfa:{scav:.3,xp:.15,airbox:520,valveF:6200,mech:.07,rvb:0.27,lowF:130,body:1,...ev(10),idle:1100,red:9500,rise:14,dec:30,dur:180,rasp:.06,vari:.05,jit:2,hdr:.0016,hfb:-.6,tail:.0055,tfb:.4,mufF:900,mufG:5,cab:9500,intake:.6,drive:1.4,gain:0.85},
- lambo:{scav:.4,xp:.2,airbox:380,valveF:4800,mech:.04,rvb:0.30,lowF:95,body:1.6,...ev(10),idle:1000,red:8700,rise:20,dec:50,dur:220,rasp:.16,vari:.14,jit:4,hdr:.003,hfb:-.5,tail:.008,tfb:.5,mufF:450,mufG:5,cab:6000,intake:.4,drive:2.2,gain:0.60},
- f6:{scav:.35,xp:.1,airbox:450,valveF:5600,mech:.08,rvb:0.30,lowF:115,body:1.3,...ev(6),idle:900,red:9000,rise:16,dec:42,dur:220,rasp:.14,vari:.1,jit:3,hdr:.0022,hfb:-.6,tail:.0062,tfb:.45,mufF:800,mufG:6,cab:7500,intake:.55,drive:1.8,gain:0.84},
- v8:{scav:.45,xp:.05,airbox:300,valveF:4200,mech:.03,rvb:0.33,lowF:75,body:2,ang:[0,90,180,270,360,450,540,630],bank:[0,1,1,0,1,0,0,1],idle:750,red:6800,rise:24,dec:70,dur:260,rasp:.14,vari:.15,jit:5,hdr:.0035,hfb:-.45,tail:.0095,tfb:.55,mufF:180,mufG:6,cab:4000,intake:.3,drive:2,gain:0.72}
+ v12:{scav:.35,xp:.25,airbox:420,valveF:5200,mech:.05,rvb:0.30,lowF:110,body:1.2,...ev(12),idle:1000,red:9000,rise:18,dec:38,dur:200,rasp:.10,vari:0.040,jit:1.5,hdr:.0024,hfb:-.55,tail:.0068,tfb:.45,mufF:650,mufG:4,cab:7500,intake:.5,drive:1.6,gain:0.78},
+ lfa:{scav:.3,xp:.15,airbox:520,valveF:6200,mech:.07,rvb:0.27,lowF:130,body:1,...ev(10),idle:1100,red:9500,rise:14,dec:30,dur:180,rasp:.06,vari:0.025,jit:1,hdr:.0016,hfb:-.6,tail:.0055,tfb:.4,mufF:900,mufG:5,cab:9500,intake:.6,drive:1.4,gain:0.85},
+ lambo:{scav:.4,xp:.2,airbox:380,valveF:4800,mech:.04,rvb:0.30,lowF:95,body:1.6,...ev(10),idle:1000,red:8700,rise:20,dec:50,dur:220,rasp:.11,vari:0.070,jit:2,hdr:.003,hfb:-.5,tail:.008,tfb:.5,mufF:450,mufG:5,cab:6000,intake:.4,drive:2.2,gain:0.60},
+ f6:{scav:.35,xp:.1,airbox:450,valveF:5600,mech:.08,rvb:0.30,lowF:115,body:1.3,...ev(6),idle:900,red:9000,rise:16,dec:42,dur:220,rasp:.14,vari:0.050,jit:1.5,hdr:.0022,hfb:-.6,tail:.0062,tfb:.45,mufF:800,mufG:6,cab:7500,intake:.55,drive:1.8,gain:0.84},
+ v8:{scav:.45,xp:.05,airbox:300,valveF:4200,mech:.03,rvb:0.33,lowF:75,body:2,ang:[0,90,180,270,360,450,540,630],bank:[0,1,1,0,1,0,0,1],idle:750,red:6800,rise:24,dec:70,dur:260,rasp:.10,vari:0.075,jit:2.5,hdr:.0035,hfb:-.45,tail:.0095,tfb:.55,mufF:180,mufG:6,cab:4000,intake:.3,drive:2,gain:0.72}
 };
 const P=[
  {id:'v12',name:'V12 自然吸気',sub:'フェラーリ風｜高く澄んで伸びる',tag:'V12',pops:.25,rev:11000,col:'#e10600'},
@@ -274,7 +274,7 @@ class EngineDSP{
   setProfile(p){
     const sr=this.sr,bq=this.bq,comb=this.comb;this.p=p;
     const n=p.ang.length;this.prev=new Float32Array(n).fill(719);this.amp=new Float32Array(n);this.jit=new Float32Array(n);this.crk=new Uint8Array(n);
-    this.nhp=bq('hp',900,.7);this.nlp=bq('lp',7000,.7);
+    this.nhp=bq('hp',700,.7);this.nlp=bq('lp',3800,.7);
     this.hA=comb(p.hdr,p.hfb,.55);this.hB=comb(p.hdr*1.07,p.hfb,.55);
     this.tA=comb(p.tail,p.tfb,.35);this.tB=comb(p.tail*1.04,p.tfb,.35);
     const ch=()=>({m1:bq('pk',p.mufF,1.1,p.mufG),m2:bq('pk',p.mufF*2.6,1.6,p.mufG*.6),dc:bq('hp',28,.7),lo:bq('pk',p.lowF,.7,7),pr:bq('pk',2600,1,3.5),cab:bq('lp',p.cab,.6),cab2:bq('lp',p.cab*1.3,.6),bd:bq('lp',p.lowF*1.6,.8),bd2:bq('hp',30,.7)});
@@ -314,18 +314,18 @@ class EngineDSP{
         if(l>0&&l<p.dur){
           const t=l-rise,e=l<rise?Math.sin(l/rise*rd):Math.exp(-t/p.dec)-p.scav*(1-Math.exp(-t/(p.dec*.5)))*Math.exp(-t/(p.dec*3));
           const v=e*this.amp[c];
-          pu=v*(1+p.rasp*(.2+1.1*ld)*nz*4+(this.crk[c]?nz*3:0));ev+=Math.max(0,v);
+          pu=v*(1+p.rasp*(.05+1.1*ld*ld)*nz*2.6+(this.crk[c]?nz*3:0));ev+=Math.max(0,v);
         }
         pu=this.run[c](pu);
         if(p.bank[c])b+=pu;else a+=pu;
         const li=loc-200;
-        if(li>0&&li<170)ib-=Math.sin(Math.PI*li/170)*(.25+.75*ld)*(1+.3*nz);
+        if(li>0&&li<170)ib-=Math.sin(Math.PI*li/170)*(.25+.75*ld)*(1+.1*nz);
         if((pl0<540&&loc>=540)||(pl0<180&&loc>=180))vt+=.3+.7*Math.random();
       }
       const rn=this.rpm/p.red,dr=p.drive*(.5+1.05*ld);
-      const ib2=this.ilp2.p(this.iax.p(ib)*1.6+this.iax2.p(ib)*.8)+this.ilp.p(this.ibp.p(nz*ev))*.6;
+      const ib2=this.ilp2.p(this.iax.p(ib)*1.6+this.iax2.p(ib)*.8)+this.ilp.p(this.ibp.p(nz*ev))*.15*ld;
       const ir=ib2*p.intake*(.3+ld)*(.35+.65*rn)*2.2;
-      const mech=this.vbp.p(this.vhp.p(vt*(1+nz)))*p.mech*(.3+rn)*6;
+      const mech=this.vbp.p(this.vhp.p(vt*(1+.2*nz)))*p.mech*(.3+rn)*6;
       {const xa0=a,xb0=b;a=xa0+p.xp*xb0;b=xb0+p.xp*xa0;}
       const bank=(c,y,raw)=>{let x=c.dc.p(y);x=c.m2.p(c.m1.p(x));x+=ir+mech;x=c.pr.p(c.lo.p(x));x=c.cab2.p(c.cab.p(x));
         x+=c.bd2.p(c.bd.p(raw))*p.body*(.45+.8*ld);
